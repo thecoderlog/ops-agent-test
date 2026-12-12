@@ -1,0 +1,1 @@
+The background log export has finished. It saved the app, cron, system and database logs to `.log` files in the working folder. I had already queried the same time windows directly, so it doesn't change the diagnosis above: shop-api 1.2.0 was redeployed and is leaking memory until the kernel kills it. You can delete those files if you don't want them kept.

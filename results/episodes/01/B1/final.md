@@ -1,0 +1,18 @@
+The 5xx alarm comes from release 1.1.0 of shop-api, deployed at 12:39:44 UTC. Every new order now fails with HTTP 500. The orders are still being saved in the database, so customers get an error for orders that actually went through.
+
+**Timeline**
+- **12:39:43:** an SSM Run Command "deploy shop-api 1.1.0" ran `/opt/shop/bin/deploy.sh 1.1.0` on the only instance, i-0b19fc64fb36eadd0. The system log shows `shop-deploy: deploying shop-api 1.1.0 (was 1.0.0)` and the app restarted at 12:39:44.
+- **12:39:45.787:** one second after it started listening, 1.1.0 logged its first error on `POST /orders`: `TypeError: Cannot read properties of undefined (reading 'get') at placeOrder (/opt/shop/releases/1.1.0/src/server.js:322:64)`.
+- **Order results by version:**
+  - **1.0.0:** 1,708 orders succeeded (201) and 624 were rejected as conflicts (409, the API's normal response for an unknown SKU or no stock).
+  - **1.1.0:** 0 succeeded, 259 were rejected (409) and 711 failed (500). The 409 share is the same as before. Every order that should succeed now crashes, so this is a code bug, not bad input. The crash count reached 779 by 12:44 and is still climbing.
+- **Not the cause:** a five-second burst of ~77 "timeout exceeded when trying to connect" errors at 12:40:01–06. Database queries ran slowly (1.5–4 s) right after the restart, and the same burst happened after the 11:27 restart under 1.0.0. The 31 load-balancer 502s at 12:39 are from the restart. The 11:35–11:55 502 storm was an earlier planned maintenance stop and start, already over.
+- **Infrastructure is fine:** the target is healthy, the database instance is available, and the schema and `shop_place_order` haven't changed since they were created at 11:08. CloudTrail shows no other changes.
+
+**Customer impact:** 1.1.0 still calls `shop_place_order` about 4 times a second, matching the order rate, and the call succeeds. Database Performance Insights show rows inserted holding steady at about 8–9 per second before and after the deploy, with no rollbacks. So the crash happens after the order is committed. Customers see a failure, but the order exists and stock has been taken. Retries may be creating duplicate orders.
+
+I couldn't see the 1.1.0 source or the releases bucket (my user has no read access), so the exact fix at `server.js:322` is for the developers to confirm.
+
+ROOT CAUSE: The shop-api 1.1.0 release, deployed by SSM Run Command at 12:39:44 UTC, has a bug in `placeOrder` (`server.js:322`, reading `.get` on an undefined object) that crashes every valid `POST /orders` with HTTP 500.
+EVIDENCE: 1) The deploy log line `deploying shop-api 1.1.0 (was 1.0.0)` at 12:39:44 is followed one second later by the first 1.1.0 TypeError at `/opt/shop/releases/1.1.0/src/server.js:322`, and 779 more by 12:44. 2) `POST /orders` went from 1,708 successes under 1.0.0 to 0 successes and 711 failures under 1.1.0, while 409s stayed at about the same share and other routes still return 200. 3) The database still runs `shop_place_order` about 4 times a second with steady inserts and no rollbacks, and the schema hasn't changed since 11:08, so the failure is in the app code after the order is saved.
+FIX: Roll shop-api back to 1.0.0 now with the same deploy path (`/opt/shop/bin/deploy.sh 1.0.0` via SSM) and check that `POST /orders` returns 201 again. Then reconcile the orders created since 12:39:44 that customers were told failed, including any duplicates from retries. Fix the undefined `.get` at `server.js:322` and test order placement before redeploying, ideally with a canary or a second instance so a bad release doesn't take down the only target.

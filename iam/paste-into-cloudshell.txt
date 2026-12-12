@@ -1,0 +1,39 @@
+cat > ~/shop-iam.sh <<'SHOPIAM'
+#!/bin/bash
+# shop-iam.sh: week 37 IAM setup. Runs in AWS CloudShell (us-west-2) as the account owner. Safe to run again.
+# Makes: policy shop-ops (what the test kit may do: the shop-prod app stack in us-west-2, its breaks, starting
+# Ops Agent investigations; IAM only for the app's own role) and user shop-ops with it; user oncall-readonly with the
+# AWS managed policy AIDevOpsAgentAccessPolicy (the same one the Ops Agent's own role has). No console passwords, no keys.
+set -euo pipefail
+ACCT=$(aws sts get-caller-identity --query Account --output text)
+T=$(mktemp -d)
+cat > "$T/shop-ops.json" <<JSON
+{"Version":"2012-10-17","Statement":[{"Sid":"AppServicesInOregon","Effect":"Allow","Action":["cloudformation:*","ec2:*","elasticloadbalancing:*","rds:*","pi:*","ssm:*","cloudwatch:*","logs:*","sns:*","secretsmanager:*","cloudtrail:LookupEvents","cloudtrail:GetTrail*","cloudtrail:DescribeTrails"],"Resource":"*","Condition":{"StringEquals":{"aws:RequestedRegion":"us-west-2"}}},{"Sid":"VpcLookupForPrivateDns","Effect":"Allow","Action":["ec2:DescribeVpcs","ec2:DescribeRegions"],"Resource":"*"},{"Sid":"PrivateDns","Effect":"Allow","Action":"route53:*","Resource":"*"},{"Sid":"ReleaseBucket","Effect":"Allow","Action":"s3:*","Resource":["arn:aws:s3:::shop-releases-*","arn:aws:s3:::shop-releases-*/*"]},{"Sid":"BucketList","Effect":"Allow","Action":["s3:ListAllMyBuckets","s3:GetBucketLocation"],"Resource":"*"},{"Sid":"AppRoleOnly","Effect":"Allow","Action":["iam:CreateRole","iam:DeleteRole","iam:GetRole","iam:TagRole","iam:UntagRole","iam:PutRolePolicy","iam:GetRolePolicy","iam:DeleteRolePolicy","iam:AttachRolePolicy","iam:DetachRolePolicy","iam:ListRolePolicies","iam:ListAttachedRolePolicies","iam:ListInstanceProfilesForRole","iam:PassRole"],"Resource":"arn:aws:iam::ACCOUNT:role/shop-app-role"},{"Sid":"AppProfileOnly","Effect":"Allow","Action":["iam:CreateInstanceProfile","iam:DeleteInstanceProfile","iam:GetInstanceProfile","iam:AddRoleToInstanceProfile","iam:RemoveRoleFromInstanceProfile","iam:TagInstanceProfile"],"Resource":"arn:aws:iam::ACCOUNT:instance-profile/shop-app-profile"},{"Sid":"ServiceLinkedRoles","Effect":"Allow","Action":"iam:CreateServiceLinkedRole","Resource":"*","Condition":{"StringLike":{"iam:AWSServiceName":["elasticloadbalancing.amazonaws.com","rds.amazonaws.com","autoscaling.amazonaws.com"]}}},{"Sid":"OpsAgentTasks","Effect":"Allow","Action":["aidevops:CreateBacklogTask","aidevops:UpdateBacklogTask","aidevops:Get*","aidevops:List*"],"Resource":"*"},{"Sid":"Me","Effect":"Allow","Action":["sts:GetCallerIdentity","iam:GetUser"],"Resource":"*"},{"Sid":"NeverTheseResources","Effect":"Deny","Action":["aidevops:DeleteAgentSpace","aidevops:UpdateAgentSpace","aidevops:DisassociateService","cloudformation:DeleteStack"],"NotResource":["arn:aws:cloudformation:us-west-2:ACCOUNT:stack/shop-prod/*"]}]}
+JSON
+sed -i "s/ACCOUNT/$ACCT/g" "$T/shop-ops.json"
+ARN="arn:aws:iam::$ACCT:policy/shop-ops"
+if aws iam get-policy --policy-arn "$ARN" >/dev/null 2>&1; then
+  for v in $(aws iam list-policy-versions --policy-arn "$ARN" --query 'Versions[?IsDefaultVersion==`false`].VersionId' --output text); do
+    aws iam delete-policy-version --policy-arn "$ARN" --version-id "$v"
+  done
+  aws iam create-policy-version --policy-arn "$ARN" --policy-document "file://$T/shop-ops.json" --set-as-default >/dev/null
+  echo "updated policy shop-ops"
+else
+  aws iam create-policy --policy-name shop-ops --policy-document "file://$T/shop-ops.json" --tags Key=Project,Value=coderlog-w37 >/dev/null
+  echo "created policy shop-ops"
+fi
+READER=$(aws iam list-policies --scope AWS --query "Policies[?PolicyName=='AIDevOpsAgentAccessPolicy'].Arn" --output text)
+[ -n "$READER" ] || { echo "AIDevOpsAgentAccessPolicy not found"; exit 1; }
+for U in shop-ops oncall-readonly; do
+  if aws iam get-user --user-name "$U" >/dev/null 2>&1; then echo "user $U already there"; else
+    aws iam create-user --user-name "$U" --tags Key=Project,Value=coderlog-w37 >/dev/null; echo "created user $U"; fi
+done
+aws iam attach-user-policy --user-name shop-ops --policy-arn "$ARN"
+aws iam attach-user-policy --user-name oncall-readonly --policy-arn "$READER"
+for U in shop-ops oncall-readonly; do
+  echo "--- $U: $(aws iam list-attached-user-policies --user-name "$U" --query 'AttachedPolicies[].PolicyName' --output text), access keys: $(aws iam list-access-keys --user-name "$U" --query 'length(AccessKeyMetadata)' --output text)"
+done
+rm -rf "$T"
+echo "SHOP IAM DONE"
+SHOPIAM
+bash ~/shop-iam.sh

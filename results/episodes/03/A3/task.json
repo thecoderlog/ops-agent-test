@@ -1,0 +1,18 @@
+{
+  "agentSpaceId": "00000000-0000-0000-0000-000000000000",
+  "taskId": "61d3150d-2ae7-4ae6-aa30-a655aba65d74",
+  "executionId": "exe-ops1-bfa145bd-9c51-487d-a86d-b89b78a5e4e1",
+  "title": "shop-api-unhealthy-hosts in ALARM since 13:20 UTC",
+  "description": "CloudWatch alarm shop-api-unhealthy-hosts went to ALARM at 2026-12-10 13:20:02 UTC (AWS account <account>, Region us-west-2).\nAlarm description: The load balancer reports a shop-api target as unhealthy.\nReason: Threshold Crossed: 1 out of the last 1 datapoints [1.0 (10/12/26 13:17:00)] was greater than or equal to the threshold (1.0) (minimum 1 datapoint for OK -> ALARM transition).\nAffected service: the shop order API (shop-api) behind the load balancer shop-api-alb.",
+  "taskType": "INVESTIGATION",
+  "priority": "HIGH",
+  "status": "CANCELED",
+  "createdAt": "2026-12-10 13:20:14.480000+00:00",
+  "updatedAt": "2026-12-10 13:24:28.409000+00:00",
+  "version": 3,
+  "metadata": {
+    "canceledReason": "USER_CANCELED",
+    "createdBy": "user:44e191c7-d368-4c06-8132-9f330dff040d"
+  },
+  "hasLinkedTasks": false
+}

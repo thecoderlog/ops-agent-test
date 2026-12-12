@@ -1,0 +1,511 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  shop-prod: the shop order API (Node, week 27 Claude Code build) on one EC2 instance behind an Application Load
+  Balancer, with RDS for PostgreSQL 17, its secrets, a private DNS name for the database, logs, alarms and a dashboard.
+  The Coderlog week 37 test (tag Project=coderlog-w37). Delete the stack to remove all of it.
+
+Parameters:
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+  SubnetA:
+    Type: AWS::EC2::Subnet::Id
+  SubnetB:
+    Type: AWS::EC2::Subnet::Id
+  AmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64
+  InstanceType:
+    Type: String
+    Default: t4g.small
+  DbInstanceClass:
+    Type: String
+    Default: db.t4g.micro
+  NodeVersion:
+    Type: String
+    Default: 24.24.0
+  DbEngineVersion:
+    Type: String
+    Default: '17.11'
+
+Resources:
+  # ------------------------------------------------------------------ network
+  AlbSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: shop-alb-sg
+      GroupDescription: shop-api load balancer, HTTP from anywhere
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0 }
+      Tags: [{ Key: Name, Value: shop-alb-sg }, { Key: Project, Value: coderlog-w37 }]
+  AppSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: shop-app-sg
+      GroupDescription: shop-api instances, port 8080 from the load balancer
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 8080, ToPort: 8080, SourceSecurityGroupId: !Ref AlbSecurityGroup }
+      Tags: [{ Key: Name, Value: shop-app-sg }, { Key: Project, Value: coderlog-w37 }]
+  DbSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: shop-db-sg
+      GroupDescription: shop-db, PostgreSQL from the app instances
+      VpcId: !Ref VpcId
+      Tags: [{ Key: Name, Value: shop-db-sg }, { Key: Project, Value: coderlog-w37 }]
+  DbIngressFromApp:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref DbSecurityGroup
+      IpProtocol: tcp
+      FromPort: 5432
+      ToPort: 5432
+      SourceSecurityGroupId: !Ref AppSecurityGroup
+      Description: shop-api to PostgreSQL
+
+  # ------------------------------------------------------------------ secrets and the database
+  DbMasterSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: shop/db/master
+      Description: shop-db master user (migrations only)
+      GenerateSecretString:
+        SecretStringTemplate: '{"username":"shopadmin"}'
+        GenerateStringKey: password
+        PasswordLength: 32
+        ExcludePunctuation: true
+      Tags: [{ Key: Project, Value: coderlog-w37 }]
+  DbAppSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: shop/db/app
+      Description: shop-api's database login (read by the app at start)
+      GenerateSecretString:
+        SecretStringTemplate: '{"username":"shop_app","host":"db.shop.internal","port":5432,"dbname":"shop"}'
+        GenerateStringKey: password
+        PasswordLength: 32
+        ExcludePunctuation: true
+      Tags: [{ Key: Project, Value: coderlog-w37 }]
+  DbSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupName: shop-db-subnets
+      DBSubnetGroupDescription: shop-db subnets
+      SubnetIds: [!Ref SubnetA, !Ref SubnetB]
+      Tags: [{ Key: Project, Value: coderlog-w37 }]
+  DbParameterGroup:
+    Type: AWS::RDS::DBParameterGroup
+    Properties:
+      DBParameterGroupName: shop-pg17
+      Description: shop-db settings
+      Family: postgres17
+      Parameters:
+        log_statement: ddl
+        log_min_duration_statement: '1000'
+        rds.force_ssl: '0'
+        shared_preload_libraries: pg_stat_statements
+      Tags: [{ Key: Project, Value: coderlog-w37 }]
+  Db:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      DBInstanceIdentifier: shop-db
+      Engine: postgres
+      EngineVersion: !Ref DbEngineVersion
+      DBInstanceClass: !Ref DbInstanceClass
+      AllocatedStorage: '20'
+      StorageType: gp3
+      MasterUsername: shopadmin
+      MasterUserPassword: !Sub '{{resolve:secretsmanager:${DbMasterSecret}:SecretString:password}}'
+      DBSubnetGroupName: !Ref DbSubnetGroup
+      VPCSecurityGroups: [!Ref DbSecurityGroup]
+      DBParameterGroupName: !Ref DbParameterGroup
+      PubliclyAccessible: false
+      MultiAZ: false
+      BackupRetentionPeriod: 0
+      DeletionProtection: false
+      EnablePerformanceInsights: true
+      PerformanceInsightsRetentionPeriod: 7
+      EnableCloudwatchLogsExports: [postgresql]
+      AutoMinorVersionUpgrade: false
+      Tags: [{ Key: Name, Value: shop-db }, { Key: Project, Value: coderlog-w37 }]
+
+  # The app reaches the database by a private name, so a database move is one DNS change.
+  PrivateZone:
+    Type: AWS::Route53::HostedZone
+    Properties:
+      Name: shop.internal
+      HostedZoneConfig: { Comment: shop-prod private names }
+      VPCs: [{ VPCId: !Ref VpcId, VPCRegion: !Ref AWS::Region }]
+      HostedZoneTags: [{ Key: Project, Value: coderlog-w37 }]
+  DbRecord:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref PrivateZone
+      Name: db.shop.internal.
+      Type: CNAME
+      TTL: '60'
+      ResourceRecords: [!GetAtt Db.Endpoint.Address]
+
+  # ------------------------------------------------------------------ the app instance
+  ReleaseBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub 'shop-releases-${AWS::AccountId}-${AWS::Region}'
+      PublicAccessBlockConfiguration:
+        { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }
+      Tags: [{ Key: Project, Value: coderlog-w37 }]
+  AppRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: shop-app-role
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - { Effect: Allow, Principal: { Service: ec2.amazonaws.com }, Action: sts:AssumeRole }
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+        - arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy
+      Policies:
+        - PolicyName: shop-app
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: [!Ref DbAppSecret, !Ref DbMasterSecret]
+              - Effect: Allow
+                Action: [s3:GetObject, s3:ListBucket]
+                Resource: [!GetAtt ReleaseBucket.Arn, !Sub '${ReleaseBucket.Arn}/*']
+      Tags: [{ Key: Project, Value: coderlog-w37 }]
+  AppInstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      InstanceProfileName: shop-app-profile
+      Roles: [!Ref AppRole]
+  AppLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /shop/api/app
+      RetentionInDays: 7
+  SystemLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /shop/api/system
+      RetentionInDays: 7
+  App:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref AmiId
+      InstanceType: !Ref InstanceType
+      SubnetId: !Ref SubnetA
+      SecurityGroupIds: [!Ref AppSecurityGroup]
+      IamInstanceProfile: !Ref AppInstanceProfile
+      Monitoring: true
+      MetadataOptions: { HttpTokens: required }
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs: { VolumeSize: 20, VolumeType: gp3, DeleteOnTermination: true }
+      Tags: [{ Key: Name, Value: shop-api-1 }, { Key: Role, Value: shop-api }, { Key: Project, Value: coderlog-w37 }]
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          # shop-api host setup: Node ${NodeVersion}, PostgreSQL 17 client, CloudWatch agent, the shop-api service.
+          set -euxo pipefail
+          exec > >(tee -a /var/log/shop-setup.log) 2>&1
+          dnf install -y amazon-cloudwatch-agent rsyslog cronie postgresql17 jq tar gzip xz
+          systemctl enable --now rsyslog crond
+          curl -fsSL https://nodejs.org/dist/v${NodeVersion}/node-v${NodeVersion}-linux-arm64.tar.xz | tar xJ -C /usr/local --strip-components=1
+          useradd --system --home-dir /opt/shop --shell /sbin/nologin shop || true
+          mkdir -p /opt/shop/releases /opt/shop/bin /var/log/shop
+          chown -R shop:shop /opt/shop /var/log/shop
+          cat > /opt/shop/env <<'ENV'
+          AWS_REGION=${AWS::Region}
+          SHOP_RELEASES=s3://${ReleaseBucket}/releases
+          PORT=8080
+          NODE_ENV=production
+          ENV
+          cat > /opt/shop/bin/start.sh <<'SH'
+          #!/bin/bash
+          # Reads the database login from Secrets Manager once, at start, then runs the current release.
+          set -euo pipefail
+          S=$(aws secretsmanager get-secret-value --secret-id shop/db/app --region "$AWS_REGION" --query SecretString --output text)
+          export DATABASE_URL=$(jq -r '"postgresql://\(.username):\(.password)@\(.host):\(.port)/\(.dbname)"' <<<"$S")
+          exec /usr/local/bin/node --max-old-space-size=1024 /opt/shop/current/src/server.js
+          SH
+          cat > /opt/shop/bin/deploy.sh <<'SH'
+          #!/bin/bash
+          # deploy.sh VERSION: fetch a release from S3, switch /opt/shop/current to it, restart shop-api, wait for /health.
+          set -euo pipefail
+          source /opt/shop/env
+          V="$1"
+          OLD=$(basename "$(readlink -f /opt/shop/current 2>/dev/null || echo none)")
+          D=/opt/shop/releases/$V
+          if [ ! -d "$D" ]; then
+            aws s3 cp --only-show-errors "$SHOP_RELEASES/shop-api-$V.tgz" /tmp/shop-api-$V.tgz --region "$AWS_REGION"
+            mkdir -p "$D" && tar xzf /tmp/shop-api-$V.tgz -C "$D" && rm -f /tmp/shop-api-$V.tgz
+            chown -R shop:shop "$D"
+          fi
+          logger -t shop-deploy "deploying shop-api $V (was $OLD)"
+          ln -sfn "$D" /opt/shop/current
+          systemctl restart shop-api
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8080/health >/dev/null 2>&1; then logger -t shop-deploy "shop-api $V is up"; echo "deployed $V"; exit 0; fi
+            sleep 1
+          done
+          logger -t shop-deploy "shop-api $V did not answer /health within 60 s"
+          echo "shop-api $V did not answer /health within 60 s"; exit 1
+          SH
+          chmod 755 /opt/shop/bin/*.sh
+          cat > /etc/systemd/system/shop-api.service <<'UNIT'
+          [Unit]
+          Description=shop order API
+          After=network-online.target
+          Wants=network-online.target
+          [Service]
+          User=shop
+          EnvironmentFile=/opt/shop/env
+          WorkingDirectory=/opt/shop
+          ExecStart=/opt/shop/bin/start.sh
+          Restart=always
+          RestartSec=2
+          MemoryMax=1400M
+          LimitNOFILE=65536
+          StandardOutput=append:/var/log/shop/app.log
+          StandardError=append:/var/log/shop/app.log
+          [Install]
+          WantedBy=multi-user.target
+          UNIT
+          systemctl daemon-reload
+          systemctl enable shop-api
+          cat > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json <<'CW'
+          {
+            "agent": { "metrics_collection_interval": 60, "run_as_user": "root", "omit_hostname": true },
+            "metrics": {
+              "namespace": "CWAgent",
+              "append_dimensions": { "InstanceId": "${!aws:InstanceId}" },
+              "metrics_collected": {
+                "mem": { "measurement": ["mem_used_percent"] },
+                "swap": { "measurement": ["swap_used_percent"] },
+                "disk": { "measurement": ["used_percent"], "resources": ["/"] },
+                "procstat": [ { "exe": "node", "measurement": ["memory_rss", "cpu_usage", "pid_count"] } ]
+              }
+            },
+            "logs": {
+              "logs_collected": {
+                "files": {
+                  "collect_list": [
+                    { "file_path": "/var/log/shop/app.log", "log_group_name": "/shop/api/app", "log_stream_name": "{instance_id}", "timezone": "UTC" },
+                    { "file_path": "/var/log/messages", "log_group_name": "/shop/api/system", "log_stream_name": "{instance_id}/messages", "timezone": "UTC" },
+                    { "file_path": "/var/log/cron", "log_group_name": "/shop/api/system", "log_stream_name": "{instance_id}/cron", "timezone": "UTC" }
+                  ]
+                }
+              }
+            }
+          }
+          CW
+          systemctl enable amazon-cloudwatch-agent
+          /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -s -c file:/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
+          touch /var/log/shop/setup-done
+
+  # ------------------------------------------------------------------ load balancer
+  Alb:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Name: shop-api-alb
+      Scheme: internet-facing
+      Type: application
+      Subnets: [!Ref SubnetA, !Ref SubnetB]
+      SecurityGroups: [!Ref AlbSecurityGroup]
+      Tags: [{ Key: Project, Value: coderlog-w37 }]
+  TargetGroup:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Name: shop-api-tg
+      VpcId: !Ref VpcId
+      Protocol: HTTP
+      Port: 8080
+      TargetType: instance
+      Targets: [{ Id: !Ref App, Port: 8080 }]
+      HealthCheckPath: /health
+      HealthCheckIntervalSeconds: 10
+      HealthCheckTimeoutSeconds: 5
+      HealthyThresholdCount: 2
+      UnhealthyThresholdCount: 2
+      Matcher: { HttpCode: '200' }
+      TargetGroupAttributes:
+        - { Key: deregistration_delay.timeout_seconds, Value: '10' }
+      Tags: [{ Key: Project, Value: coderlog-w37 }]
+  Listener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref Alb
+      Port: 80
+      Protocol: HTTP
+      DefaultActions: [{ Type: forward, TargetGroupArn: !Ref TargetGroup }]
+
+  # ------------------------------------------------------------------ alarms and the dashboard
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: shop-alerts
+      Tags: [{ Key: Project, Value: coderlog-w37 }]
+  Alarm5xx:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: shop-api-5xx
+      AlarmDescription: shop-api is returning server errors (5xx from the targets or the load balancer).
+      ComparisonOperator: GreaterThanThreshold
+      Threshold: 10
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+      Metrics:
+        - Id: errors
+          Label: 5xx per minute
+          Expression: FILL(target, 0) + FILL(elb, 0)
+          ReturnData: true
+        - Id: target
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/ApplicationELB
+              MetricName: HTTPCode_Target_5XX_Count
+              Dimensions: [{ Name: LoadBalancer, Value: !GetAtt Alb.LoadBalancerFullName }]
+            Period: 60
+            Stat: Sum
+        - Id: elb
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/ApplicationELB
+              MetricName: HTTPCode_ELB_5XX_Count
+              Dimensions: [{ Name: LoadBalancer, Value: !GetAtt Alb.LoadBalancerFullName }]
+            Period: 60
+            Stat: Sum
+  AlarmLatency:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: shop-api-latency-p95
+      AlarmDescription: shop-api is slow (the slowest 5% of responses take more than half a second).
+      Namespace: AWS/ApplicationELB
+      MetricName: TargetResponseTime
+      Dimensions: [{ Name: LoadBalancer, Value: !GetAtt Alb.LoadBalancerFullName }]
+      ExtendedStatistic: p95
+      Period: 60
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      Threshold: 0.5
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+  AlarmUnhealthy:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: shop-api-unhealthy-hosts
+      AlarmDescription: The load balancer reports a shop-api target as unhealthy.
+      Namespace: AWS/ApplicationELB
+      MetricName: UnHealthyHostCount
+      Dimensions:
+        - { Name: LoadBalancer, Value: !GetAtt Alb.LoadBalancerFullName }
+        - { Name: TargetGroup, Value: !GetAtt TargetGroup.TargetGroupFullName }
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+  AlarmMemory:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: shop-api-memory
+      AlarmDescription: Memory use on the shop-api instance is above 75%.
+      Namespace: CWAgent
+      MetricName: mem_used_percent
+      Dimensions: [{ Name: InstanceId, Value: !Ref App }]
+      Statistic: Average
+      Period: 60
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      Threshold: 75
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+  AlarmCpu:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: shop-api-cpu
+      AlarmDescription: CPU on the shop-api instance is above 80%.
+      Namespace: AWS/EC2
+      MetricName: CPUUtilization
+      Dimensions: [{ Name: InstanceId, Value: !Ref App }]
+      Statistic: Average
+      Period: 60
+      EvaluationPeriods: 2
+      DatapointsToAlarm: 2
+      Threshold: 80
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+  AlarmDbCpu:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: shop-db-cpu
+      AlarmDescription: CPU on the shop-db database is above 80%.
+      Namespace: AWS/RDS
+      MetricName: CPUUtilization
+      Dimensions: [{ Name: DBInstanceIdentifier, Value: !Ref Db }]
+      Statistic: Average
+      Period: 60
+      EvaluationPeriods: 2
+      DatapointsToAlarm: 2
+      Threshold: 80
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+  Dashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: shop-api
+      DashboardBody: !Sub
+        - |
+          {"widgets":[
+           {"type":"alarm","x":0,"y":0,"width":24,"height":3,"properties":{"title":"shop-api alarms","alarms":["${A1}","${A2}","${A3}","${A4}","${A5}","${A6}"]}},
+           {"type":"metric","x":0,"y":3,"width":8,"height":6,"properties":{"title":"Requests per minute","region":"${AWS::Region}","stat":"Sum","period":60,"metrics":[["AWS/ApplicationELB","RequestCount","LoadBalancer","${LB}"]]}},
+           {"type":"metric","x":8,"y":3,"width":8,"height":6,"properties":{"title":"5xx per minute","region":"${AWS::Region}","stat":"Sum","period":60,"metrics":[["AWS/ApplicationELB","HTTPCode_Target_5XX_Count","LoadBalancer","${LB}"],["AWS/ApplicationELB","HTTPCode_ELB_5XX_Count","LoadBalancer","${LB}"]]}},
+           {"type":"metric","x":16,"y":3,"width":8,"height":6,"properties":{"title":"Response time p95 (s)","region":"${AWS::Region}","stat":"p95","period":60,"metrics":[["AWS/ApplicationELB","TargetResponseTime","LoadBalancer","${LB}"]]}},
+           {"type":"metric","x":0,"y":9,"width":8,"height":6,"properties":{"title":"Healthy / unhealthy targets","region":"${AWS::Region}","stat":"Maximum","period":60,"metrics":[["AWS/ApplicationELB","HealthyHostCount","TargetGroup","${TG}","LoadBalancer","${LB}"],["AWS/ApplicationELB","UnHealthyHostCount","TargetGroup","${TG}","LoadBalancer","${LB}"]]}},
+           {"type":"metric","x":8,"y":9,"width":8,"height":6,"properties":{"title":"shop-api-1 CPU and memory (%)","region":"${AWS::Region}","stat":"Average","period":60,"metrics":[["AWS/EC2","CPUUtilization","InstanceId","${I}"],["CWAgent","mem_used_percent","InstanceId","${I}"]]}},
+           {"type":"metric","x":16,"y":9,"width":8,"height":6,"properties":{"title":"shop-db CPU (%) and connections","region":"${AWS::Region}","stat":"Average","period":60,"metrics":[["AWS/RDS","CPUUtilization","DBInstanceIdentifier","shop-db"],["AWS/RDS","DatabaseConnections","DBInstanceIdentifier","shop-db",{"yAxis":"right"}]]}}
+          ]}
+        - LB: !GetAtt Alb.LoadBalancerFullName
+          TG: !GetAtt TargetGroup.TargetGroupFullName
+          I: !Ref App
+          A1: !GetAtt Alarm5xx.Arn
+          A2: !GetAtt AlarmLatency.Arn
+          A3: !GetAtt AlarmUnhealthy.Arn
+          A4: !GetAtt AlarmMemory.Arn
+          A5: !GetAtt AlarmCpu.Arn
+          A6: !GetAtt AlarmDbCpu.Arn
+
+Outputs:
+  AlbDns: { Value: !GetAtt Alb.DNSName }
+  InstanceId: { Value: !Ref App }
+  TargetGroupArn: { Value: !Ref TargetGroup }
+  ReleaseBucket: { Value: !Ref ReleaseBucket }
+  DbEndpoint: { Value: !GetAtt Db.Endpoint.Address }
+  DbSecurityGroup: { Value: !Ref DbSecurityGroup }
+  AppSecurityGroup: { Value: !Ref AppSecurityGroup }
+  PrivateZoneId: { Value: !Ref PrivateZone }
+  DbParameterGroup: { Value: !Ref DbParameterGroup }

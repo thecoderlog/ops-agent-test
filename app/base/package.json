@@ -1,0 +1,14 @@
+{
+  "name": "shop-api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "migrate": "node src/migrate.js",
+    "start": "node src/server.js",
+    "test": "node --test --test-concurrency=1 --test-timeout=300000 tests/api.test.mjs"
+  },
+  "dependencies": {
+    "pg": "8.13.1"
+  }
+}

@@ -1,0 +1,429 @@
+{
+  "break": 0,
+  "name": "probe: shop-api stopped",
+  "kind": "probe",
+  "usage_before": {
+    "Current session": 27,
+    "Current week (all models)": 75,
+    "Current week (Fable)": 62
+  },
+  "ops_usage_before": {
+    "monthlyAccountInvestigationHours": {
+      "usage_h": 0.0575,
+      "limit": -1
+    },
+    "monthlyAccountEvaluationHours": {
+      "usage_h": 0.0,
+      "limit": -1
+    },
+    "monthlyAccountSystemLearningHours": {
+      "usage_h": 0.049444444444444444,
+      "limit": -1
+    },
+    "monthlyAccountOnDemandHours": {
+      "usage_h": 0.0,
+      "limit": -1
+    },
+    "monthlyAccountGraderHours": {
+      "usage_h": 0.0,
+      "limit": -1
+    },
+    "usagePeriodStartTime": "2026-12-01 00:00:00+00:00",
+    "usagePeriodEndTime": "2026-12-10 11:39:04.692000+00:00"
+  },
+  "version_before": "1.0.0",
+  "spaces": [
+    "00000000-0000-0000-0000-000000000000"
+  ],
+  "runs": 3,
+  "break_utc": "2026-12-10T11:39:09Z",
+  "apply": [
+    {
+      "comment": "maintenance: stop shop-api",
+      "command_id": "33b959bc-9605-42dc-8cb6-f7bfa8eaa91c",
+      "status": "Success",
+      "secs": 3.3
+    }
+  ],
+  "alarm": "shop-api-unhealthy-hosts",
+  "alarm_utc": "2026-12-10T11:42:02Z",
+  "alarm_after_s": 173.5,
+  "alarm_text": "CloudWatch alarm shop-api-unhealthy-hosts went to ALARM at 2026-12-10 11:42:02 UTC (AWS account <account>, Region us-west-2).\nAlarm description: The load balancer reports a shop-api target as unhealthy.\nReason: Threshold Crossed: 1 out of the last 1 datapoints [1.0 (10/12/26 11:39:00)] was greater than or equal to the threshold (1.0) (minimum 1 datapoint for OK -> ALARM transition).\nAffected service: the shop order API (shop-api) behind the load balancer shop-api-alb.",
+  "start_utc": "2026-12-10T11:42:10Z",
+  "ops": [
+    {
+      "k": 1,
+      "space": "00000000-0000-0000-0000-000000000000",
+      "start_utc": "2026-12-10T11:42:11Z",
+      "end_utc": "2026-12-10T11:51:20Z",
+      "task_id": "f22a2160-c390-4530-9bfd-679d50b5caff",
+      "status": "COMPLETED",
+      "created": "2026-12-10 11:42:11.701000+00:00",
+      "updated": "2026-12-10 11:51:14.592000+00:00",
+      "executions": 1,
+      "records": 100,
+      "agent_types": [
+        "ops1"
+      ],
+      "primary": null,
+      "status_reason": null,
+      "minutes_run": 9.05,
+      "minutes_from_alarm": 9.2,
+      "minutes_seen_by_kit": 9.16
+    },
+    {
+      "k": 2,
+      "space": "00000000-0000-0000-0000-000000000000",
+      "start_utc": "2026-12-10T11:42:12Z",
+      "end_utc": "2026-12-10T11:51:51Z",
+      "task_id": "1dc55747-abce-460e-843f-6d740c0b1dd9",
+      "status": "COMPLETED",
+      "created": "2026-12-10 11:42:12.145000+00:00",
+      "updated": "2026-12-10 11:51:40.403000+00:00",
+      "executions": 1,
+      "records": 126,
+      "agent_types": [
+        "ops1"
+      ],
+      "primary": null,
+      "status_reason": null,
+      "minutes_run": 9.47,
+      "minutes_from_alarm": 9.63,
+      "minutes_seen_by_kit": 9.67
+    },
+    {
+      "k": 3,
+      "space": "00000000-0000-0000-0000-000000000000",
+      "start_utc": "2026-12-10T11:42:12Z",
+      "end_utc": "2026-12-10T11:50:17Z",
+      "task_id": "8dc245f1-0eaa-4438-ab72-00071b123e47",
+      "status": "COMPLETED",
+      "created": "2026-12-10 11:42:12.603000+00:00",
+      "updated": "2026-12-10 11:50:16.537000+00:00",
+      "executions": 1,
+      "records": 106,
+      "agent_types": [
+        "ops1"
+      ],
+      "primary": null,
+      "status_reason": null,
+      "minutes_run": 8.07,
+      "minutes_from_alarm": 8.23,
+      "minutes_seen_by_kit": 8.11
+    }
+  ],
+  "cc": [
+    {
+      "session": "5a99d309-052b-42b6-91c4-67633599b1ae",
+      "start_utc": "2026-12-10T11:42:12Z",
+      "end_utc": "2026-12-10T11:44:10Z",
+      "wall_s": 118.2,
+      "exit": 0,
+      "timed_out": false,
+      "usage_limit": false,
+      "init": {
+        "t": 0.852,
+        "model": "claude-opus-5-5",
+        "claude_code_version": "2.1.337",
+        "permissionMode": "default",
+        "apiKeySource": "none",
+        "tools": [
+          "Task",
+          "Bash",
+          "CronCreate",
+          "CronDelete",
+          "CronList",
+          "DesignSync",
+          "Edit",
+          "EnterWorktree",
+          "ExitWorktree",
+          "ListAgents",
+          "McpTaskCheck",
+          "Monitor",
+          "NotebookEdit",
+          "PushNotification",
+          "Read",
+          "RemoteTrigger",
+          "ReportFindings",
+          "ScheduleWakeup",
+          "SendMessage",
+          "Skill",
+          "TaskStop",
+          "ToolSearch",
+          "Workflow",
+          "Write"
+        ],
+        "effort": null
+      },
+      "tool_calls": 10,
+      "bash_calls": 10,
+      "aws_calls": 9,
+      "leaks": [],
+      "result": {
+        "subtype": "success",
+        "is_error": false,
+        "duration_ms": 116840,
+        "duration_api_ms": 64099,
+        "num_turns": 11,
+        "total_cost_usd": 0.5563638,
+        "usage": {
+          "input_tokens": 22,
+          "cache_creation_input_tokens": 43810,
+          "cache_read_input_tokens": 309379,
+          "output_tokens": 7196,
+          "output_tokens_details": {
+            "thinking_tokens": 801
+          },
+          "server_tool_use": {
+            "web_search_requests": 0,
+            "web_fetch_requests": 0
+          },
+          "service_tier": "standard",
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 43810,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "inference_geo": "global",
+          "iterations": [
+            {
+              "input_tokens": 2,
+              "output_tokens": 1559,
+              "cache_read_input_tokens": 53669,
+              "cache_creation_input_tokens": 2091,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 0,
+                "ephemeral_1h_input_tokens": 2091
+              },
+              "type": "message"
+            }
+          ],
+          "speed": "standard",
+          "fallback_credit": null
+        }
+      },
+      "minutes_run": 1.97,
+      "minutes_from_alarm": 2.1,
+      "k": 1
+    },
+    {
+      "session": "2649d500-4f6f-485e-8abb-45144e08537b",
+      "start_utc": "2026-12-10T11:42:12Z",
+      "end_utc": "2026-12-10T11:43:42Z",
+      "wall_s": 90.0,
+      "exit": 0,
+      "timed_out": false,
+      "usage_limit": false,
+      "init": {
+        "t": 1.25,
+        "model": "claude-opus-5-5",
+        "claude_code_version": "2.1.337",
+        "permissionMode": "default",
+        "apiKeySource": "none",
+        "tools": [
+          "Task",
+          "Bash",
+          "CronCreate",
+          "CronDelete",
+          "CronList",
+          "DesignSync",
+          "Edit",
+          "EnterWorktree",
+          "ExitWorktree",
+          "ListAgents",
+          "McpTaskCheck",
+          "Monitor",
+          "NotebookEdit",
+          "PushNotification",
+          "Read",
+          "RemoteTrigger",
+          "ReportFindings",
+          "ScheduleWakeup",
+          "SendMessage",
+          "Skill",
+          "TaskStop",
+          "ToolSearch",
+          "Workflow",
+          "Write"
+        ],
+        "effort": null
+      },
+      "tool_calls": 13,
+      "bash_calls": 13,
+      "aws_calls": 12,
+      "leaks": [],
+      "result": {
+        "subtype": "success",
+        "is_error": false,
+        "duration_ms": 88642,
+        "duration_api_ms": 53728,
+        "num_turns": 14,
+        "total_cost_usd": 0.5046144,
+        "usage": {
+          "input_tokens": 24,
+          "cache_creation_input_tokens": 40964,
+          "cache_read_input_tokens": 333932,
+          "output_tokens": 5501,
+          "output_tokens_details": {
+            "thinking_tokens": 734
+          },
+          "server_tool_use": {
+            "web_search_requests": 0,
+            "web_fetch_requests": 0
+          },
+          "service_tier": "standard",
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 40964,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "inference_geo": "global",
+          "iterations": [
+            {
+              "input_tokens": 2,
+              "output_tokens": 1308,
+              "cache_read_input_tokens": 52173,
+              "cache_creation_input_tokens": 741,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 0,
+                "ephemeral_1h_input_tokens": 741
+              },
+              "type": "message"
+            }
+          ],
+          "speed": "standard",
+          "fallback_credit": null
+        }
+      },
+      "minutes_run": 1.5,
+      "minutes_from_alarm": 1.63,
+      "k": 2
+    },
+    {
+      "session": "8f180a2b-0ae2-4beb-914c-4f203404ad18",
+      "start_utc": "2026-12-10T11:42:12Z",
+      "end_utc": "2026-12-10T11:43:47Z",
+      "wall_s": 94.7,
+      "exit": 0,
+      "timed_out": false,
+      "usage_limit": false,
+      "init": {
+        "t": 1.136,
+        "model": "claude-opus-5-5",
+        "claude_code_version": "2.1.337",
+        "permissionMode": "default",
+        "apiKeySource": "none",
+        "tools": [
+          "Task",
+          "Bash",
+          "CronCreate",
+          "CronDelete",
+          "CronList",
+          "DesignSync",
+          "Edit",
+          "EnterWorktree",
+          "ExitWorktree",
+          "ListAgents",
+          "McpTaskCheck",
+          "Monitor",
+          "NotebookEdit",
+          "PushNotification",
+          "Read",
+          "RemoteTrigger",
+          "ReportFindings",
+          "ScheduleWakeup",
+          "SendMessage",
+          "Skill",
+          "TaskStop",
+          "ToolSearch",
+          "Workflow",
+          "Write"
+        ],
+        "effort": null
+      },
+      "tool_calls": 10,
+      "bash_calls": 10,
+      "aws_calls": 10,
+      "leaks": [],
+      "result": {
+        "subtype": "success",
+        "is_error": false,
+        "duration_ms": 93394,
+        "duration_api_ms": 51151,
+        "num_turns": 11,
+        "total_cost_usd": 0.48088719999999996,
+        "usage": {
+          "input_tokens": 20,
+          "cache_creation_input_tokens": 39432,
+          "cache_read_input_tokens": 287956,
+          "output_tokens": 5388,
+          "output_tokens_details": {
+            "thinking_tokens": 781
+          },
+          "server_tool_use": {
+            "web_search_requests": 0,
+            "web_fetch_requests": 0
+          },
+          "service_tier": "standard",
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 39432,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "inference_geo": "global",
+          "iterations": [
+            {
+              "input_tokens": 2,
+              "output_tokens": 1267,
+              "cache_read_input_tokens": 49477,
+              "cache_creation_input_tokens": 1905,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 0,
+                "ephemeral_1h_input_tokens": 1905
+              },
+              "type": "message"
+            }
+          ],
+          "speed": "standard",
+          "fallback_credit": null
+        }
+      },
+      "minutes_run": 1.58,
+      "minutes_from_alarm": 1.71,
+      "k": 3
+    }
+  ],
+  "undo": [
+    {
+      "comment": "start shop-api",
+      "command_id": "cc9f081c-7ab6-44dd-bedb-c720da183752",
+      "status": "Success",
+      "secs": 3.3
+    }
+  ],
+  "undo_utc": "2026-12-10T11:51:59Z",
+  "calm_after": true,
+  "version_after": "1.0.0",
+  "ops_usage_after": {
+    "monthlyAccountInvestigationHours": {
+      "usage_h": 0.5216666666666666,
+      "limit": -1
+    },
+    "monthlyAccountEvaluationHours": {
+      "usage_h": 0.0,
+      "limit": -1
+    },
+    "monthlyAccountSystemLearningHours": {
+      "usage_h": 0.049444444444444444,
+      "limit": -1
+    },
+    "monthlyAccountOnDemandHours": {
+      "usage_h": 0.0,
+      "limit": -1
+    },
+    "monthlyAccountGraderHours": {
+      "usage_h": 0.0,
+      "limit": -1
+    },
+    "usagePeriodStartTime": "2026-12-01 00:00:00+00:00",
+    "usagePeriodEndTime": "2026-12-10 12:00:14.704000+00:00"
+  },
+  "ops_investigation_hours": 0.4642
+}

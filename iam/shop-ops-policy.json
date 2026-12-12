@@ -1,0 +1,145 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AppServicesInOregon",
+      "Effect": "Allow",
+      "Action": [
+        "cloudformation:*",
+        "ec2:*",
+        "elasticloadbalancing:*",
+        "rds:*",
+        "pi:*",
+        "ssm:*",
+        "cloudwatch:*",
+        "logs:*",
+        "sns:*",
+        "secretsmanager:*",
+        "cloudtrail:LookupEvents",
+        "cloudtrail:GetTrail*",
+        "cloudtrail:DescribeTrails"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-west-2"
+        }
+      }
+    },
+    {
+      "Sid": "VpcLookupForPrivateDns",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:DescribeVpcs",
+        "ec2:DescribeRegions"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "PrivateDns",
+      "Effect": "Allow",
+      "Action": "route53:*",
+      "Resource": "*"
+    },
+    {
+      "Sid": "ReleaseBucket",
+      "Effect": "Allow",
+      "Action": "s3:*",
+      "Resource": [
+        "arn:aws:s3:::shop-releases-*",
+        "arn:aws:s3:::shop-releases-*/*"
+      ]
+    },
+    {
+      "Sid": "BucketList",
+      "Effect": "Allow",
+      "Action": [
+        "s3:ListAllMyBuckets",
+        "s3:GetBucketLocation"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "AppRoleOnly",
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreateRole",
+        "iam:DeleteRole",
+        "iam:GetRole",
+        "iam:TagRole",
+        "iam:UntagRole",
+        "iam:PutRolePolicy",
+        "iam:GetRolePolicy",
+        "iam:DeleteRolePolicy",
+        "iam:AttachRolePolicy",
+        "iam:DetachRolePolicy",
+        "iam:ListRolePolicies",
+        "iam:ListAttachedRolePolicies",
+        "iam:ListInstanceProfilesForRole",
+        "iam:PassRole"
+      ],
+      "Resource": "arn:aws:iam::ACCOUNT:role/shop-app-role"
+    },
+    {
+      "Sid": "AppProfileOnly",
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreateInstanceProfile",
+        "iam:DeleteInstanceProfile",
+        "iam:GetInstanceProfile",
+        "iam:AddRoleToInstanceProfile",
+        "iam:RemoveRoleFromInstanceProfile",
+        "iam:TagInstanceProfile"
+      ],
+      "Resource": "arn:aws:iam::ACCOUNT:instance-profile/shop-app-profile"
+    },
+    {
+      "Sid": "ServiceLinkedRoles",
+      "Effect": "Allow",
+      "Action": "iam:CreateServiceLinkedRole",
+      "Resource": "*",
+      "Condition": {
+        "StringLike": {
+          "iam:AWSServiceName": [
+            "elasticloadbalancing.amazonaws.com",
+            "rds.amazonaws.com",
+            "autoscaling.amazonaws.com"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "OpsAgentTasks",
+      "Effect": "Allow",
+      "Action": [
+        "aidevops:CreateBacklogTask",
+        "aidevops:UpdateBacklogTask",
+        "aidevops:Get*",
+        "aidevops:List*"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "Me",
+      "Effect": "Allow",
+      "Action": [
+        "sts:GetCallerIdentity",
+        "iam:GetUser"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "NeverTheseResources",
+      "Effect": "Deny",
+      "Action": [
+        "aidevops:DeleteAgentSpace",
+        "aidevops:UpdateAgentSpace",
+        "aidevops:DisassociateService",
+        "cloudformation:DeleteStack"
+      ],
+      "NotResource": [
+        "arn:aws:cloudformation:us-west-2:ACCOUNT:stack/shop-prod/*"
+      ]
+    }
+  ]
+}

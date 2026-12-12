@@ -1,0 +1,4 @@
+CloudWatch alarm shop-api-cpu went to ALARM at 2026-12-10 15:48:32 UTC (AWS account <account>, Region us-west-2).
+Alarm description: CPU on the shop-api instance is above 80%.
+Reason: Threshold Crossed: 2 out of the last 2 datapoints [90.94166666666666 (10/12/26 15:47:00), 89.63917353716747 (10/12/26 15:46:00)] were greater than the threshold (80.0) (minimum 2 datapoints for OK -> ALARM transition).
+Affected service: the shop order API (shop-api) behind the load balancer shop-api-alb.

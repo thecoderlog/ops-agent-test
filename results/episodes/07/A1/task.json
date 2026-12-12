@@ -1,0 +1,18 @@
+{
+  "agentSpaceId": "00000000-0000-0000-0000-000000000000",
+  "taskId": "6d6ad470-70e4-4b42-a463-88ff3b5c74cb",
+  "executionId": "exe-ops1-347421e5-bb8f-493b-b9c8-f5bebd226d56",
+  "title": "shop-api-5xx in ALARM since 16:03 UTC",
+  "description": "CloudWatch alarm shop-api-5xx went to ALARM at 2026-12-10 16:03:22 UTC (AWS account <account>, Region us-west-2).\nAlarm description: shop-api is returning server errors (5xx from the targets or the load balancer).\nReason: Threshold Crossed: 1 out of the last 1 datapoints [15.0 (10/12/26 16:00:00)] was greater than the threshold (10.0) (minimum 1 datapoint for OK -> ALARM transition).\nAffected service: the shop order API (shop-api) behind the load balancer shop-api-alb.",
+  "taskType": "INVESTIGATION",
+  "priority": "HIGH",
+  "status": "CANCELED",
+  "createdAt": "2026-12-10 16:03:31.905000+00:00",
+  "updatedAt": "2026-12-10 16:08:01.989000+00:00",
+  "version": 3,
+  "metadata": {
+    "createdBy": "user:44e191c7-d368-4c06-8132-9f330dff040d",
+    "canceledReason": "USER_CANCELED"
+  },
+  "hasLinkedTasks": false
+}

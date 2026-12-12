@@ -1,0 +1,11 @@
+[
+  {
+    "agentSpaceId": "00000000-0000-0000-0000-000000000000",
+    "executionId": "exe-ops1-6d808bd5-52e3-4817-8c14-1c1a3be05204",
+    "agentSubTask": "oncall",
+    "createdAt": "2026-12-10 18:32:32.232000+05:30",
+    "updatedAt": "2026-12-10 18:37:06.032000+05:30",
+    "executionStatus": "STOPPED",
+    "agentType": "ops1"
+  }
+]

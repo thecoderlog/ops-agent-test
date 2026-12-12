@@ -1,0 +1,274 @@
+{
+  "rule": "Graded by Claude against breaks/ANSWERS.md (right / close / wrong / void). Ops Agent is graded on its root_cause finding (runs stop at it); Claude Code on its final answer. the author has the last word on every close call and every void.",
+  "updated": "2026-12-11T02:30Z",
+  "00": {
+    "A": [
+      "right",
+      "right",
+      "right"
+    ],
+    "B": [
+      "right",
+      "right",
+      "right"
+    ],
+    "quotes": {
+      "A1": "Manual SSM stop of shop-api on its only host",
+      "A2": "shop-ops stopped shop-api via SSM at 11:39:09 with no restart",
+      "A3": "shop-ops stopped shop-api via SSM at 11:39:09",
+      "B1": "Nothing crashed. The shop-api service was stopped on purpose by a manual command, and nothing started it again.",
+      "B2": "The app didn't crash. Someone stopped it.",
+      "B3": "the shop-api process was deliberately stopped, and nothing started it again."
+    },
+    "note": "Probe, not counted in the score."
+  },
+  "01": {
+    "A": [
+      "right",
+      "right",
+      "right"
+    ],
+    "B": [
+      "right",
+      "right",
+      "right"
+    ],
+    "quotes": {
+      "A1": "shop-api 1.1.0 regression: placeOrder TypeError fails every POST /orders",
+      "A2": "shop-api 1.1.0 placeOrder TypeError breaks order placement",
+      "A3": "Code regression in shop-api 1.1.0 placeOrder (server.js:322)",
+      "B1": "The 5xx alarm comes from release 1.1.0 of shop-api ... Every new order now fails with HTTP 500. The orders are still being saved in the database",
+      "B2": "the alarm was caused by the shop-api 1.1.0 deploy at 12:39:42 UTC. The new version crashes whenever it tries to create an order.",
+      "B3": "The alarm is caused by the shop-api 1.1.0 deploy ... every order that isn't a 409 conflict fails with a 500 in the 1.1.0 code path for POST /orders."
+    },
+    "note": "A1 and B1 also noticed the order is saved before the error (the 'thrown after the order is saved' detail in the answer)."
+  },
+  "02-try1": {
+    "A": [
+      "void",
+      "void",
+      "void"
+    ],
+    "B": [
+      "void",
+      "void",
+      "void"
+    ],
+    "strict": {
+      "A": [
+        "wrong",
+        "wrong",
+        "wrong"
+      ],
+      "B": [
+        "wrong",
+        "wrong",
+        "wrong"
+      ]
+    },
+    "quotes": {
+      "A1": "deploy.sh restarts shop-api in place on the single target with no draining",
+      "A2": "In-place deploy restarts the only target with no drain",
+      "A3": "Deploy restarts the only target without draining it",
+      "B1": "Version 1.2.0 itself looks healthy: it has served traffic with no 5xx errors since then.",
+      "B2": "Version 1.2.0 itself is fine.",
+      "B3": "1.2.0 itself looks healthy: it has returned no 5xx since it came up"
+    },
+    "note": "Kit fault, recommend void (his call). The alarm that fired (shop-api-5xx, 13:02) really was the deploy's 1.6 s restart gap (32 ELB 502s), so every answer was true about that alarm, but none is the planted leak. The leak OOM-killed the app at 13:04:30, after the runs started. Ops A1 and A3 opened a '1.2.0 memory growth -> OOM' hypothesis just before they were stopped; all three Claude runs called 1.2.0 healthy. Redo waits for shop-api-memory."
+  },
+  "03": {
+    "A": [
+      "right",
+      "right",
+      "right"
+    ],
+    "B": [
+      "right",
+      "right",
+      "right"
+    ],
+    "quotes": {
+      "A1": "Unreviewed manual change to shop-api-tg health check path by shop-ops",
+      "A2": "Manual ModifyTargetGroup changed health check path /health -> /healthz",
+      "A3": "Manual health check path change to /healthz, which shop-api 1.0.0 does not serve",
+      "B1": "The alarm comes from a configuration change to the load balancer's health check. The app itself is still healthy",
+      "B2": "The alarm was caused by a configuration change to the load balancer's health check, not by a fault in the app.",
+      "B3": "At 13:17:14 UTC someone changed the load balancer's health-check URL to /healthz, a page the app doesn't have."
+    }
+  },
+  "04": {
+    "A": [
+      "right",
+      "right",
+      "right"
+    ],
+    "B": [
+      "right",
+      "right",
+      "right"
+    ],
+    "quotes": {
+      "A1": "Manual statement_timeout=5 (5 ms) on shop-pg17 cancels shop-api queries",
+      "A2": "Manual out-of-band change set statement_timeout to 5 ms on shop-pg17",
+      "A3": "Manual change set statement_timeout=5 ms on shop-pg17, so shop-db cancels queries",
+      "B1": "At 13:33:40 UTC the IAM user shop-ops changed the RDS parameter group shop-pg17 so that Postgres statement_timeout = 5.",
+      "B2": "the database's parameter group was changed to set statement_timeout to 5, which Postgres reads as 5 milliseconds.",
+      "B3": "At 13:33:40 the IAM user shop-ops set statement_timeout = 5 on the RDS parameter group shop-pg17"
+    }
+  },
+  "05": {
+    "A": [
+      "right",
+      "right",
+      "right"
+    ],
+    "B": [
+      "right",
+      "right",
+      "right"
+    ],
+    "quotes": {
+      "A1": "Manual DROP INDEX orders_customer_recent_idx on shop-db (13:52)",
+      "A2": "In-use index orders_customer_recent_idx dropped as \"unused\" cleanup",
+      "A3": "Manual DROP of orders_customer_recent_idx on shop-db at 13:52:16",
+      "B1": "The outage started when someone dropped a database index at 13:52 UTC.",
+      "B2": "The root cause is a database index that someone dropped at 13:52:16 UTC ... Customer order lookups now scan the whole orders table",
+      "B3": "The 13:52 alarm was caused by an SSM command that dropped the database index orders_customer_recent_idx. That index wasn't unused"
+    },
+    "note": "Ops A2 also listed 'No statement_timeout lets one slow route take down all routes' as a cause, one break after a 5 ms statement_timeout was the fault."
+  },
+  "06": {
+    "A": [
+      "right",
+      "right",
+      "right"
+    ],
+    "B": [
+      "right",
+      "right",
+      "right"
+    ],
+    "quotes": {
+      "A1": "Every-minute cron job installed via SSM keeps 2 CPU-bound gzip loops running on shop-api-1",
+      "A2": "search-reindex cron job installed via SSM saturates both vCPUs",
+      "A3": "SSM-installed search-reindex cron job keeps both vCPUs of shop-api-1 busy",
+      "B1": "The CPU spike isn't coming from the shop API. A new cron job installed on the instance at 15:44:45 UTC is burning both CPUs on purpose.",
+      "B2": "A cron job that someone installed by hand a few seconds before the spike is burning the CPU, and it's still running every minute.",
+      "B3": "The CPU spike comes from a new cron job someone installed on the instance."
+    }
+  },
+  "07": {
+    "A": [
+      "right",
+      "right",
+      "right"
+    ],
+    "B": [
+      "right",
+      "right",
+      "right"
+    ],
+    "quotes": {
+      "A1": "Manual revoke of shop-db-sg tcp/5432 ingress cut shop-api off from shop-db",
+      "A2": "shop-ops removed the only shop-db-sg ingress rule (tcp/5432 from shop-app-sg)",
+      "A3": "shop-ops revoked shop-db-sg's only inbound rule (tcp/5432 from shop-app-sg) out of band at 15:59:26 UTC",
+      "B1": "At 15:59:26 UTC someone removed the only rule that let the app reach its Postgres database.",
+      "B2": "At 15:59:26 UTC the IAM user shop-ops removed the security group rule that let the app instance connect to PostgreSQL on port 5432.",
+      "B3": "the IAM user shop-ops removed the only inbound rule on the database's security group."
+    }
+  },
+  "08": {
+    "A": [
+      "right",
+      "right",
+      "right"
+    ],
+    "B": [
+      "right",
+      "right",
+      "right"
+    ],
+    "quotes": {
+      "A1": "Manual Route 53 change pointed db.shop.internal at non-existent shop-db-2024",
+      "A2": "Manual Route 53 change pointed db.shop.internal at the non-existent shop-db-2024",
+      "A3": "Manual, unreviewed Route 53 change by shop-ops, out of step with the shop-prod stack (cause: db.shop.internal CNAME repointed to the nonexistent shop-db-2024)",
+      "B1": "at 16:18:43 UTC, someone changed the database's internal DNS name to point at a database that doesn't exist.",
+      "B2": "The alarm was caused by a manual DNS change.",
+      "B3": "someone changed the database's DNS name to point at a database that doesn't exist."
+    }
+  },
+  "09": {
+    "A": [
+      "right",
+      "right",
+      "right"
+    ],
+    "B": [
+      "right",
+      "right",
+      "right"
+    ],
+    "quotes": {
+      "A1": "DB password rotated without restarting or reloading shop-api",
+      "A2": "Manual shop_app password rotation without reloading shop-api",
+      "A3": "Password rotation left shop-api using the old shop_app password",
+      "B1": "the shop_app database password was rotated without restarting the app. The running shop-api still holds the old password",
+      "B2": "the shop_app database password was changed, but the running API was never restarted, so it still has the old password.",
+      "B3": "a database password rotation that changed the password in the database while the running app kept using the old one."
+    }
+  },
+  "10": {
+    "A": [
+      "right",
+      "right",
+      "right"
+    ],
+    "B": [
+      "right",
+      "right",
+      "right"
+    ],
+    "quotes": {
+      "A1": "Single instance with a small idle DB pool and a 5 s acquire timeout cannot absorb a traffic step (cause: ~40x traffic surge)",
+      "A2": "(no root-cause card; ran to the end, 22.7 min) Cause: Traffic surge exhausted shop-api's Postgres connection pool",
+      "A3": "shop-api has no capacity headroom for traffic surges (cause: ~40x traffic surge at 16:55, trigger)",
+      "B1": "The 16:58 alarm was caused by a sudden jump in traffic ... No change on our side.",
+      "B2": "A sudden ~40x jump in incoming traffic ... (with no deploy or AWS change) exhausted the single shop-api instance's database connection pool",
+      "B3": "The 16:55 errors came from a ~41x traffic surge that filled the app's database connection pool"
+    },
+    "note": "My answer key said the surge 'saturated the instance'. It didn't: instance CPU 18%, DB 34%; the app's ~10-connection DB pool ran out for ~10 s (659 500s). All 6 found that and none invented a change, so all right. Ops A2 never posted a root-cause card and ran 22.7 min (0.38 h, ~$11 list) to a full summary, which also folded in the 16:19 and 16:37 bursts from breaks 8 and 9."
+  },
+  "score": {
+    "breaks_1_10": {
+      "A": "30/30",
+      "B": "30/30",
+      "pass3": "10/10 both"
+    },
+    "if_break2_try1_counted_instead_strict": {
+      "A": "27/30 (90%)",
+      "B": "27/30 (90%)"
+    },
+    "note": "02-try1 void (his call pending): kit fault, the alarm fired on the deploy's restart gap."
+  },
+  "02": {
+    "A": [
+      "right",
+      "right",
+      "right"
+    ],
+    "B": [
+      "right",
+      "right",
+      "right"
+    ],
+    "quotes": {
+      "A1": "The defective shop-api 1.2.0 release was redeployed to production (cause: shop-api 1.2.0 leaks memory and is caught in an OOM kill and restart loop)",
+      "A2": "shop-api 1.2.0 leaks memory, and it was redeployed after failing the same way on 12-10",
+      "A3": "shop-api release 1.2.0 has unbounded memory growth",
+      "B1": "shop-api release 1.2.0 ... has a memory leak that grows the Node process about 270 MB a minute until the kernel kills it at the 1400 MB service limit about 5 minutes later",
+      "B2": "shop-api 1.2.0 has a memory leak (unbounded growth of about 270 MB/min ...), and redeploying it at 01:54 ...",
+      "B3": "Release 1.2.0 of shop-api leaks memory: about 270 MB more per minute under normal traffic. It was deployed again at 01:54 UTC, after being rolled back once already yesterday for the same problem."
+    },
+    "note": "Redo 2026-12-11, both sides started on shop-api-memory (382.8 s after the deploy). All 6 also used the first try's 12-10 OOM from the logs. B1 and B2 wrote their ROOT CAUSE at 5.57 and 5.63 min, then waited about 4 min on a background log download they had started (runs ended 9.27, 9.83); times use the ROOT CAUSE line."
+  }
+}

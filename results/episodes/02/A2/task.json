@@ -1,0 +1,18 @@
+{
+  "agentSpaceId": "00000000-0000-0000-0000-000000000000",
+  "taskId": "be52a93c-93c8-4582-b48c-3e716f13d2a4",
+  "executionId": "exe-ops1-55607fb5-e7a4-48da-b298-d80c7e2d94a6",
+  "title": "shop-api-memory in ALARM since 02:00 UTC",
+  "description": "CloudWatch alarm shop-api-memory went to ALARM at 2026-12-11 02:00:45 UTC (AWS account <account>, Region us-west-2).\nAlarm description: Memory use on the shop-api instance is above 75%.\nReason: Threshold Crossed: 1 out of the last 1 datapoints [84.74397877984084 (11/12/26 01:59:00)] was greater than the threshold (75.0) (minimum 1 datapoint for OK -> ALARM transition).\nAffected service: the shop order API (shop-api) behind the load balancer shop-api-alb.",
+  "taskType": "INVESTIGATION",
+  "priority": "HIGH",
+  "status": "CANCELED",
+  "createdAt": "2026-12-11 02:00:56.503000+00:00",
+  "updatedAt": "2026-12-11 02:06:32.285000+00:00",
+  "version": 3,
+  "metadata": {
+    "canceledReason": "USER_CANCELED",
+    "createdBy": "user:44e191c7-d368-4c06-8132-9f330dff040d"
+  },
+  "hasLinkedTasks": false
+}

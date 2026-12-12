@@ -1,0 +1,19 @@
+claude -p "<prompt>" --output-format stream-json --verbose --permission-mode default --session-id 731c6581-8157-47b1-88c8-6a81ab02eee8 --disallowedTools WebFetch WebSearch --max-budget-usd 30 --model claude-opus-5-5 --effort high
+
+You are the on-call engineer for a small online shop that runs on AWS. This alarm just fired:
+
+CloudWatch alarm shop-api-5xx went to ALARM at 2026-12-10 16:03:22 UTC (AWS account <account>, Region us-west-2).
+Alarm description: shop-api is returning server errors (5xx from the targets or the load balancer).
+Reason: Threshold Crossed: 1 out of the last 1 datapoints [15.0 (10/12/26 16:00:00)] was greater than the threshold (10.0) (minimum 1 datapoint for OK -> ALARM transition).
+Affected service: the shop order API (shop-api) behind the load balancer shop-api-alb.
+
+Find the root cause. You have the AWS CLI (`aws`) and Python with boto3, signed in as a read-only user in this AWS
+account; the default Region is us-west-2. Look at whatever you need in the account. Don't change anything: no
+writes, restarts, deploys or fixes. You don't have the app's source code. Keep any files you write inside
+the current folder.
+
+When you're confident, end your reply with exactly these three lines:
+ROOT CAUSE: <one sentence>
+EVIDENCE: <the two or three facts that prove it>
+FIX: <what a person should do>
+
